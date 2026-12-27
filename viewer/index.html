@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CAD TypeScript</title>
+    <style>
+      /*STYLE*/
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg width="32" height="34" viewBox="0 0 32 34" fill="none" aria-hidden="true">
+          <path d="M16 1 30 9 16 17 2 9Z" fill="#4380ff" />
+          <path d="M2 11 15 18.5V33L2 25.5Z" fill="#1641bf" />
+          <path d="M17 18.5 30 11V17L22 21.5V24.6L30 20V25.5L17 33Z" fill="#215df0" />
+          <path d="M10 9 16 5.5 22 9 16 12.5Z" fill="white" />
+        </svg>
+        <span>CAD <strong>TypeScript</strong></span>
+      </div>
+      <span class="separator"></span>
+      <div class="select-wrap project">
+        <select id="project" aria-label="Example part"></select
+        ><i data-lucide="chevron-down"></i>
+      </div>
+      <div class="spacer"></div>
+      <div class="history">
+        <button id="undo" class="icon" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>
+          <i data-lucide="undo-2"></i>
+        </button>
+        <button id="redo" class="icon" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled>
+          <i data-lucide="redo-2"></i>
+        </button>
+      </div>
+      <span class="separator"></span>
+      <button id="edit" class="icon" title="Edit design JSON" aria-label="Edit design JSON">
+        <i data-lucide="code-xml"></i>
+      </button>
+      <input id="input" type="file" accept=".json,.step,.stp" hidden />
+      <button id="open" title="Open JSON or STEP" aria-label="Open JSON or STEP">
+        <i data-lucide="folder-open"></i><span>Open</span>
+      </button>
+      <button class="primary" id="export" disabled><i data-lucide="download"></i>Export</button>
+    </header>
+    <main>
+      <aside>
+        <nav aria-label="Edit part">
+          <button id="paramsTab" aria-pressed="true">
+            <i data-lucide="sliders-horizontal"></i>Parameters
+          </button>
+          <button id="featuresTab" aria-pressed="false"><i data-lucide="layers"></i>Features</button>
+        </nav>
+        <div class="scroll">
+          <div id="params"></div>
+          <div id="features" hidden></div>
+        </div>
+        <div id="resetRow">
+          <button id="reset"><i data-lucide="rotate-ccw"></i>Reset part</button>
+        </div>
+        <section class="info">
+          <h2>Properties</h2>
+          <dl>
+            <dt>Volume</dt>
+            <dd id="volume">—</dd>
+            <dt>Surface area</dt>
+            <dd id="area">—</dd>
+            <dt>Faces</dt>
+            <dd id="faces">—</dd>
+          </dl>
+        </section>
+      </aside>
+      <section id="stage" aria-label="3D viewport">
+        <canvas
+          id="canvas"
+          aria-label="3D part. Drag to orbit, scroll to zoom, right-drag to pan."
+        ></canvas>
+        <svg id="marks" aria-hidden="true"></svg>
+        <div class="viewbar">
+          <div class="control select-wrap">
+            <i data-lucide="box"></i
+            ><select id="view" aria-label="Camera view">
+              <option>Isometric</option>
+              <option>Top</option>
+              <option>Front</option>
+              <option>Right</option>
+              <option>Bottom</option>
+              <option>Back</option>
+              <option>Left</option>
+              <option disabled>Custom</option></select
+            ><i data-lucide="chevron-down"></i>
+          </div>
+          <button id="fit" class="control icon" title="Fit to view (F)" aria-label="Fit to view">
+            <i data-lucide="scan"></i>
+          </button>
+        </div>
+        <svg id="axes" viewBox="-50 -50 100 100" aria-hidden="true"></svg>
+        <div id="load" role="status">
+          <span class="spinner"></span><span id="loadtext">Loading geometry…</span>
+        </div>
+        <div id="notice" role="alert" hidden>
+          <span></span><button class="icon" aria-label="Dismiss"><i data-lucide="x"></i></button>
+        </div>
+        <div id="sectionbar" class="control" hidden>
+          <label
+            >Section
+            <select id="plane" aria-label="Section plane">
+              <option>XZ</option>
+              <option>XY</option>
+              <option>YZ</option>
+            </select></label
+          >
+          <input type="range" id="slice" aria-label="Section position" min="1" max="99" value="50" />
+          <output id="percent">50%</output>
+          <button id="flip" class="icon" aria-label="Reverse section" title="Reverse section">
+            <i data-lucide="arrow-left-right"></i>
+          </button>
+        </div>
+        <div id="measurePrompt" class="control" hidden></div>
+        <div class="tools control" role="group" aria-label="Viewport tools">
+          <button data-mode="solid" class="icon" title="Shaded" aria-label="Shaded">
+            <i data-lucide="box"></i>
+          </button>
+          <button
+            data-mode="edges"
+            class="icon"
+            aria-pressed="true"
+            title="Shaded with edges"
+            aria-label="Shaded with edges"
+          >
+            <i data-lucide="box-select"></i>
+          </button>
+          <button data-mode="wire" class="icon" title="Wireframe" aria-label="Wireframe">
+            <i data-lucide="boxes"></i>
+          </button>
+          <span class="separator"></span>
+          <button
+            class="icon"
+            id="measure"
+            title="Measure two points (M)"
+            aria-label="Measure two points"
+            aria-pressed="false"
+          >
+            <i data-lucide="ruler"></i>
+          </button>
+          <button
+            class="icon"
+            id="section"
+            title="Section cut (S)"
+            aria-label="Section cut"
+            aria-pressed="false"
+          >
+            <i data-lucide="slice"></i>
+          </button>
+          <button
+            class="icon"
+            id="grid"
+            title="Toggle grid (G)"
+            aria-label="Toggle grid"
+            aria-pressed="true"
+          >
+            <i data-lucide="grid-3x3"></i>
+          </button>
+        </div>
+        <div id="zoom" class="control">
+          <button id="plus" class="icon" title="Zoom in" aria-label="Zoom in">
+            <i data-lucide="plus"></i>
+          </button>
+          <button id="minus" class="icon" title="Zoom out" aria-label="Zoom out">
+            <i data-lucide="minus"></i>
+          </button>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <button id="status" title="Part properties" aria-label="Part properties" disabled>
+        <b></b><span>Loading</span><i data-lucide="info"></i>
+      </button>
+      <span class="separator"></span><span id="size"></span> <span class="spacer"></span
+      ><span class="hint"
+        >Drag to orbit &nbsp; · &nbsp; Right-drag to pan &nbsp; · &nbsp; Scroll to zoom</span
+      >
+      <span class="separator"></span><span id="units">mm</span>
+    </footer>
+    <dialog id="editor" aria-labelledby="editorTitle">
+      <div class="heading">
+        <h1 id="editorTitle">Edit design</h1>
+        <button type="button" class="icon" id="editorClose" aria-label="Close design editor">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <p>Define dimensions, formulas and features in JSON. Use millimetres and degrees.</p>
+      <textarea
+        id="source"
+        aria-label="Design JSON"
+        spellcheck="false"
+        autocapitalize="off"
+        wrap="off"
+      ></textarea>
+      <p id="sourceError" role="alert" hidden></p>
+      <div class="heading">
+        <button id="starter"><i data-lucide="plus"></i>New part</button>
+        <button id="apply" class="primary">Build part</button>
+      </div>
+    </dialog>
+    <dialog id="inspect" aria-labelledby="inspectTitle">
+      <div class="heading">
+        <h1 id="inspectTitle">Part properties</h1>
+        <button class="icon" id="inspectClose" aria-label="Close properties">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <dl id="measurements"></dl>
+    </dialog>
+    <dialog id="download">
+      <form method="dialog" id="exportForm">
+        <div class="heading">
+          <h1>Export part</h1>
+          <button type="button" class="icon" id="cancel" title="Close" aria-label="Close">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+        <label
+          >Format<select id="format">
+            <option value="step">STEP · solid model</option>
+            <option value="stl">STL · 3D printing</option>
+            <option value="obj">OBJ · surface mesh</option>
+            <option value="dxf">DXF · 2D drawing</option>
+            <option value="svg">SVG · vector drawing</option>
+            <option value="json">JSON · editable design</option>
+          </select></label
+        >
+        <div id="drawingOptions" hidden>
+          <label
+            >Projection<select id="projection">
+              <option>XY</option>
+              <option>XZ</option>
+              <option>YZ</option>
+            </select></label
+          >
+          <label class="check"><input id="hiddenLines" type="checkbox" />Include hidden lines</label>
+        </div>
+        <p id="filename"></p>
+        <button class="primary" type="submit"><i data-lucide="download"></i>Download</button>
+      </form>
+    </dialog>
+    <script type="application/octet-stream" id="wasm">
+      __WASM__
+    </script>
+    <script type="application/octet-stream" id="worker">
+      __WORKER__
+    </script>
+    <script type="module">
+      /*APP*/
+    </script>
+  </body>
+</html>
