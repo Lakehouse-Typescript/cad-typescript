@@ -2,6 +2,14 @@
   "name": "cad-typescript",
   "version": "0.1.0",
   "description": "Design parametric mechanical parts, measure solid geometry, and exchange STEP, STL and drawings in TypeScript.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Lakehouse-Typescript/cad-typescript.git"
+  },
+  "homepage": "https://github.com/Lakehouse-Typescript/cad-typescript",
+  "bugs": {
+    "url": "https://github.com/Lakehouse-Typescript/cad-typescript/issues"
+  },
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,

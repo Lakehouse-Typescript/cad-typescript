@@ -76,7 +76,9 @@ A dimension is a number or an arithmetic expression. Formulas can reference para
 
 Inspect and export the same mesh to tessellate the part once. The `tolerance` above controls how closely triangles follow curves, in millimetres. Use `part.measurements.volume` for the solid and `report.volume` for the printable approximation.
 
-For a renderer that shares vertices across faces, `weldMesh(mesh)` returns packed XYZ positions and triangle indices. Pass the result directly to `fromIndexedMesh` in `blender-typescript`. Both `inspectMesh` and `meshSTL` also accept these two buffers from other tools.
+For a renderer that shares vertices across faces, `weldMesh(mesh)` returns an `IndexedMesh` with packed XYZ positions in a `Float32Array` and triangle indices in a `Uint32Array`. Pass it directly to `fromIndexedMesh` in `blender-typescript`. Both `inspectMesh` and `meshSTL` also accept these two buffers from other tools.
+
+The optional second argument sets the welding grid size in millimetres, with a default of `1e-6`. Vertices in the same cell share the first position encountered. The result preserves triangle winding and keeps triangles with positive area.
 
 ## Use the command line
 
