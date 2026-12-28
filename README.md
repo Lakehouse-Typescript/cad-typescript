@@ -2,11 +2,15 @@
 
 Design mechanical parts in TypeScript, edit dimensions in an offline viewer and export STEP solids, STL meshes or 2D drawings. The Node.js API, browser workbench and `cad-ts` CLI use the same feature list.
 
+Node.js 22+ · [Quick start](#quick-start) · [Features](https://github.com/Lakehouse-Typescript/cad-typescript/blob/main/FEATURES.md) · [Guide](https://github.com/Lakehouse-Typescript/cad-typescript/blob/main/GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
+
 ![Bearing mount in the offline viewer with editable dimensions and solid measurements](examples/workbench.png)
 
-## Open the workbench
+<a id="open-the-workbench"></a>
 
-Using Node.js 22 or newer, run the following in this checkout.
+## Quick start
+
+Open the workbench from this checkout.
 
 ```sh
 npm ci
