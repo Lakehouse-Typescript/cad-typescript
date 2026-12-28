@@ -1,4 +1,5 @@
 import init from "replicad-opencascadejs"
+import { roundedRectangle, ellipseInset, offsetDrawing, combineDrawings } from "./contours.js"
 import * as cad from "replicad"
 import { dimension, type Values } from "./dimensions.js"
 import type {
@@ -92,6 +93,7 @@ function count(n: number, lower = 1, upper = 256) {
     throw new Error("Expected an integer from " + lower + " to " + upper)
   return n
 }
+
 /** @internal */
 export function checkSolid(shape: cad.Shape3D) {
   if (shape.isNull) throw new Error("The result is empty")
@@ -128,6 +130,11 @@ class Builder {
   private size(d: Dimension, label = "Size") {
     return positive(this.n(d), label)
   }
+  private place(drawing: cad.Drawing, p: Profile) {
+    if (p.angle !== undefined) drawing = drawing.rotate(this.n(p.angle), [0, 0])
+    if (p.center) drawing = drawing.translate(this.xy(p.center))
+    return drawing
+  }
 
   draw(p: Profile, splitClosed = false): cad.Drawing {
     let drawing: cad.Drawing
@@ -138,25 +145,29 @@ class Builder {
           r = this.n(p.radius ?? 0)
         if (r < 0 || r > Math.min(w, h) / 2)
           throw new Error("Corner radius must fit within half the smaller dimension")
-        drawing = cad.drawRoundedRectangle(w, h, r)
+        drawing = roundedRectangle(w, h, r, splitClosed)
         break
       }
       case "slot": {
         const l = this.size(p.length),
           w = this.size(p.width)
         if (l < w) throw new Error("Slot length must be at least its width")
-        drawing = cad.drawRoundedRectangle(l, w, w / 2)
+        drawing = roundedRectangle(l, w, w / 2, splitClosed)
         break
       }
       case "circle":
         drawing = (splitClosed ? cad.drawCircle : cad.drawSingleCircle)(this.size(p.radius, "Radius"))
         break
-      case "ellipse":
-        drawing = (splitClosed ? cad.drawEllipse : cad.drawSingleEllipse)(
-          this.size(p.rx),
-          this.size(p.ry),
-        )
+      case "ellipse": {
+        const rx = this.size(p.rx),
+          ry = this.size(p.ry)
+        // Split arcs use the major axis first to preserve the offset direction.
+        if (!splitClosed) drawing = cad.drawSingleEllipse(rx, ry)
+        else if (rx === ry) drawing = cad.drawCircle(rx)
+        else if (rx < ry) drawing = cad.drawEllipse(ry, rx).rotate(90, [0, 0])
+        else drawing = cad.drawEllipse(rx, ry)
         break
+      }
       case "regularPolygon":
         drawing = cad.drawPolysides(this.size(p.radius), count(this.n(p.sides), 3, 2048))
         break
@@ -186,21 +197,27 @@ class Builder {
         const distance = this.n(p.distance)
         if (p.profile.kind === "circle" && this.size(p.profile.radius) + distance < 1e-6)
           throw new Error("Offset consumes the circle")
-        drawing =
-          distance === 0
-            ? this.draw(p.profile, splitClosed)
-            : this.draw(p.profile, true).offset(distance)
+        if (distance === 0) {
+          drawing = this.draw(p.profile, splitClosed)
+          break
+        }
+        // Offset in local coordinates so a rotation preserves the collapse limit.
+        const source = { ...p.profile, angle: undefined, center: undefined }
+        const inset =
+          source.kind === "ellipse" && distance < 0
+            ? ellipseInset(this.size(source.rx), this.size(source.ry), -distance)
+            : undefined
+        drawing = this.place(inset ?? offsetDrawing(this.draw(source, true), distance), p.profile)
         break
       }
       case "region":
-        drawing = p.profiles
-          .map((q) => this.draw(q, splitClosed))
-          .reduce((a, b) => (p.op === "add" ? a.fuse(b) : p.op === "cut" ? a.cut(b) : a.intersect(b)))
+        drawing = combineDrawings(
+          p.op,
+          p.profiles.map((q) => this.draw(q, splitClosed)),
+        )
         break
     }
-    if (p.angle !== undefined) drawing = drawing.rotate(this.n(p.angle), [0, 0])
-    if (p.center) drawing = drawing.translate(this.xy(p.center))
-    return drawing
+    return this.place(drawing, p)
   }
 
   // Transformations consume their input. Boolean operations retain both operands.

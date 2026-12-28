@@ -58,10 +58,10 @@ await writeFile("gasket.svg", drawingSVG(outline))
 
 | Construction                                                                         | Convention                                                                                                                            |
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `rectangle(width, depth, radius)`, `slot(length, width)`                             | Centered on the origin. Slot length spans both round ends                                                                             |
+| `rectangle(width, depth, radius)`, `slot(length, width)`                             | Centered on the origin. Slot length spans both round ends. Equal length and width give a circle                                       |
 | `circle(r)`, `ellipse(rx, ry)`, `regularPolygon(sides, radius)`                      | The polygon radius passes through its vertices                                                                                        |
 | `polygon(points)`, `path(start, segments)`                                           | The last point connects back to the first. Segments take `{ line }`, `{ arc, via }` or `{ bezier, controls }` with two control points |
-| `offset(profile, distance)`                                                          | Positive distances expand the outline, negative distances shrink it                                                                   |
+| `offset(profile, distance)`                                                          | Positive distances add material and shrink holes. Negative distances remove material and enlarge holes                                |
 | `region(op, ...profiles)`                                                            | Combine closed profiles with `add`, `cut` or `intersect`                                                                              |
 | `box(width, depth, height)`, `cylinder(radius, height)`, `cone(bottom, top, height)` | Centered on the Z axis, base at Z = 0. A cone may taper to a point                                                                    |
 | `sphere(radius)`, `torus(major, minor)`                                              | Centered on the origin. The torus revolves around Z                                                                                   |
@@ -70,6 +70,8 @@ await writeFile("gasket.svg", drawingSVG(outline))
 | `loft(sections, ruled)`                                                              | Each section supplies `{ z, profile }` with one closed outline. Order sections by increasing Z                                        |
 
 Rotate a profile around its origin and then translate it with `{ ...slot(24, 6), angle: 90, center: [30, 0] }`.
+
+For a 1 mm allowance on both edges of a washer, use `offset(region("cut", circle(10), circle(4)), 1)`. The outside radius grows to 11 mm and the bore radius becomes 3 mm.
 
 Use `translate(shape, by)`, `rotate(shape, degrees, axis, origin)`, `mirror(shape, plane, origin)`, and `scale(shape, factor, origin)` for placement. Rotation defaults to Z. Origins default to `[0, 0, 0]`.
 
@@ -97,5 +99,7 @@ Each active feature passes a solid topology check. Errors include the operation 
 `await part.export(format)` returns bytes for the six lowercase formats. `toSTEP()` returns a promise of bytes and `toSTL()` returns bytes. `toOBJ()`, `toSVG()` and `toDXF()` return strings. `readSTEP` accepts a Blob, byte array, ArrayBuffer or text.
 
 The mesh settings default to 0.03 mm linear deflection and 0.12 radians angular deflection. `mesh()` returns indexed triangle buffers with normals and face ranges. `edgeLines()` returns pairs of 3D endpoints. `inspectMesh` welds coordinates on a 0.000001 mm grid and reports signed volume, area, open edges, non-manifold edges, and inconsistent orientation. Watertightness here means each undirected edge has exactly two opposing uses. Use solid measurements for design dimensions and mesh measurements to assess tessellation.
+
+`weldMesh` and `inspectMesh` count vertices used by triangles with positive area after welding. When every triangle collapses, `inspectMesh` returns zero triangles and `watertight: false`. `weldMesh`, `meshSTL` and `meshOBJ` report the collapse as an error.
 
 `project({ plane: "XY", hidden: true })` returns orthographic drawing entities including hidden lines. Visible lines are the default. Circular profiles stay analytic where the projector returns circles or arcs. Ellipses and splines use adaptive line segments with a default sampled chord deviation of 0.02 mm. A projection includes visible steps, recesses and outlines. Select the intended contours when preparing toolpaths.

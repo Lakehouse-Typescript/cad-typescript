@@ -41,32 +41,6 @@ export function triangulate(shape: Shape3D, options: Tessellation): Mesh {
   }
 }
 
-// Surface patches have distinct normals at a sharp edge. Weld their coordinates
-// independently of the normal indices for manufacturing and topology checks.
-function weld(mesh: IndexedMesh, tolerance: number) {
-  const lookup = new Map<string, number>()
-  const vertices: number[] = []
-  const indices = new Uint32Array(mesh.positions.length / 3)
-  function cell(value: number) {
-    const index = Math.round(value / tolerance)
-    // Beyond exact integer precision the grid is finer than the Float32 spacing.
-    return Number.isSafeInteger(index) ? index : "v" + value
-  }
-  for (let i = 0; i < indices.length; i++) {
-    const j = i * 3,
-      { positions: p } = mesh
-    const key = cell(p[j]) + "," + cell(p[j + 1]) + "," + cell(p[j + 2])
-    let id = lookup.get(key)
-    if (id === undefined) {
-      id = vertices.length / 3
-      vertices.push(p[j], p[j + 1], p[j + 2])
-      lookup.set(key, id)
-    }
-    indices[i] = id
-  }
-  return { vertices, indices }
-}
-
 function validateMesh(mesh: IndexedMesh) {
   const { positions: p, indices: t } = mesh
   if (
@@ -96,13 +70,39 @@ function facets(
 ) {
   if (!Number.isFinite(tolerance) || tolerance <= 0) throw new Error("Weld tolerance must be positive")
   validateMesh(mesh)
-  const { vertices: p, indices: ids } = weld(mesh, tolerance)
-  const t = mesh.indices
+  const { positions, indices: t } = mesh
+  // Weld surface patches independently of their normal indices. Only triangles
+  // with positive area can contribute positions to subsequent welds.
+  const p: number[] = []
+  const lookup = new Map<string, number>()
+  const offsets = new Uint32Array(positions.length / 3)
+  const pending: string[] = []
+  function cell(value: number) {
+    const index = Math.round(value / tolerance)
+    // Beyond exact integer precision the grid is finer than the Float32 spacing.
+    return Number.isSafeInteger(index) ? index : "v" + value
+  }
+  function vertex(i: number) {
+    if (offsets[i]) return offsets[i] - 1
+    const j = i * 3,
+      x = positions[j],
+      y = positions[j + 1],
+      z = positions[j + 2]
+    const key = cell(x) + "," + cell(y) + "," + cell(z)
+    const offset = lookup.get(key)
+    if (offset !== undefined) return offset
+    pending.push(key)
+    lookup.set(key, p.length)
+    p.push(x, y, z)
+    return p.length - 3
+  }
   let count = 0
   for (let i = 0; i < t.length; i += 3) {
-    const a = 3 * ids[t[i]],
-      b = 3 * ids[t[i + 1]],
-      c = 3 * ids[t[i + 2]]
+    const start = p.length
+    pending.length = 0
+    const a = vertex(t[i]),
+      b = vertex(t[i + 1]),
+      c = vertex(t[i + 2])
     const x = p[b] - p[a],
       y = p[b + 1] - p[a + 1],
       z = p[b + 2] - p[a + 2]
@@ -113,7 +113,14 @@ function facets(
       ny = z * u - x * w,
       nz = x * v - y * u
     const area2 = Math.hypot(nx, ny, nz)
-    if (area2 === 0) continue
+    if (area2 === 0) {
+      for (const key of pending) lookup.delete(key)
+      p.length = start
+      continue
+    }
+    offsets[t[i]] = a + 1
+    offsets[t[i + 1]] = b + 1
+    offsets[t[i + 2]] = c + 1
     visit(a, b, c, nx, ny, nz, area2, i, p)
     count++
   }
@@ -197,6 +204,7 @@ export function meshSTL(mesh: IndexedMesh): Uint8Array {
     }
     offset += 2
   })
+  if (!count) throw new Error("Welding collapsed every triangle")
   view.setUint32(80, count, true)
   return bytes.subarray(0, offset)
 }
@@ -213,6 +221,7 @@ export function meshOBJ(mesh: Mesh): string {
     }
     faces.push("f " + (a / 3 + 1) + " " + (b / 3 + 1) + " " + (c / 3 + 1))
   })
+  if (!vertices.length) throw new Error("Welding collapsed every triangle")
   const lines = ["# cad-typescript | mm"]
   for (let i = 0; i < vertices.length; i += 3) lines.push("v " + vertices.slice(i, i + 3).join(" "))
   return lines.join("\n") + "\n" + faces.join("\n") + "\n"

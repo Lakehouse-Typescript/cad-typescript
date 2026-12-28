@@ -99,6 +99,33 @@ test("a very fine weld grid keeps distinct vertices and joins exact duplicates",
   assert.deepEqual(result, inspectMesh(mesh))
 })
 
+test("unused positions and collapsed facets stay out of mesh measurements and exports", () => {
+  const mesh = {
+    positions: Float32Array.of(0.1, 0, 0, 0.4, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0),
+    indices: Uint32Array.of(1, 1, 1, 2, 3, 4),
+    normals: new Float32Array(),
+    faces: [
+      { start: 0, count: 3 },
+      { start: 3, count: 3 },
+    ],
+  }
+  const packed = weldMesh(mesh, 1)
+  assert.deepEqual(packed.positions, mesh.positions.slice(6))
+  assert.deepEqual(packed.indices, Uint32Array.of(0, 1, 2))
+  assert.deepEqual(inspectMesh(mesh, 1), inspectMesh(packed))
+  assert.equal(inspectMesh(mesh, 1).area, 0.5)
+  assert.equal(inspectMesh(mesh).vertices, 3)
+  assert.deepEqual(meshSTL(mesh), meshSTL(packed))
+  assert.match(meshOBJ(mesh), /\nv 0 0 0\nv 1 0 0\nv 0 1 0\ns 2\nf 1 2 3\n$/)
+
+  const collapsed = { ...mesh, indices: Uint32Array.of(2, 2, 4) }
+  const report = inspectMesh(collapsed)
+  assert.equal(report.vertices, 0)
+  assert.equal(report.triangles, 0)
+  assert.equal(report.watertight, false)
+  for (const write of [meshSTL, meshOBJ, weldMesh]) assert.throws(() => write(collapsed), /collapsed/)
+})
+
 test("2D projection preserves analytic lines, arcs and holes in millimetres", async () => {
   const p = await build({
     name: "Blank",

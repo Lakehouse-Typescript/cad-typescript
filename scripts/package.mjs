@@ -14,6 +14,7 @@ try {
   const paths = pack.files.map((f) => f.path)
   for (const required of [
     "README.md",
+    "GUIDE.md",
     "LICENSE",
     "FEATURES.md",
     "examples/demo.mjs",
@@ -23,7 +24,9 @@ try {
   ])
     assert.ok(paths.includes(required), required)
   assert.ok(
-    paths.every((p) => /^(dist|examples)\/|^(LICENSE|README.md|FEATURES.md|package.json)$/.test(p)),
+    paths.every((p) =>
+      /^(dist|examples)\/|^(LICENSE|README.md|GUIDE.md|FEATURES.md|package.json)$/.test(p),
+    ),
   )
   writeFileSync(join(cwd, "package.json"), JSON.stringify({ private: true, type: "module" }))
   run(
