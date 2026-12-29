@@ -4,7 +4,16 @@ import { buildShape, checkSolid, initialize, bounds } from "./kernel.js"
 import { add, type Design, type Solid, type Plane } from "./model.js"
 import { parseDesign, withParameters } from "./design.js"
 import { resolveParameters, type Values } from "./dimensions.js"
-import { meshSettings, meshOBJ, meshSTL, triangulate, type Mesh, type Tessellation } from "./mesh.js"
+import {
+  meshSettings,
+  meshOBJ,
+  meshSTL,
+  triangulate,
+  weldSurface,
+  type Mesh,
+  type SurfaceMesh,
+  type Tessellation,
+} from "./mesh.js"
 import { drawingDXF, drawingSVG, projectShape, type Drawing, type ProjectionOptions } from "./drawing.js"
 
 export type Vector3 = [number, number, number]
@@ -20,6 +29,12 @@ export interface Measurements {
   edges: number
 }
 export type Format = "step" | "stl" | "obj" | "svg" | "dxf" | "json"
+
+function meshOrigin({ origin = [0, 0, 0] }: Tessellation): Vector3 {
+  if (!Array.isArray(origin) || origin.length !== 3 || ![...origin].every(Number.isFinite))
+    throw new Error("Expected a finite XYZ mesh origin")
+  return [origin[0], origin[1], origin[2]]
+}
 
 function count(items: { delete(): void }[]) {
   for (const item of items) item.delete()
@@ -53,6 +68,7 @@ function measure(shape: cad.Shape3D): Measurements {
 /** A solid result owns its kernel resources. Call dispose() after the last export. */
 export class Part {
   #shape: cad.Shape3D | undefined
+  #lastMesh?: { settings: ReturnType<typeof meshSettings>; origin: Vector3; mesh: Mesh }
   readonly measurements: Measurements
   readonly name: string
   readonly design?: Design
@@ -83,6 +99,7 @@ export class Part {
     return this.#shape
   }
   dispose() {
+    this.#lastMesh = undefined
     this.#shape?.delete()
     this.#shape = undefined
   }
@@ -119,11 +136,55 @@ export class Part {
     if (!result) throw new Error("Section contains no solid material")
     return new Part(result, this.name + " section")
   }
+  #local<T>([x, y, z]: Vector3, read: (shape: cad.Shape3D) => T): T {
+    const shape = this.#live
+    if (x === 0 && y === 0 && z === 0) return read(shape)
+    // The mesh extractor already rounds to Float32. Move the solid first.
+    const copy = shape.clone()
+    try {
+      const local = copy.translate([-x, -y, -z])
+      try {
+        return read(local)
+      } finally {
+        local.delete()
+      }
+    } finally {
+      copy.delete()
+    }
+  }
+  #tessellate(options: Tessellation): Mesh {
+    const settings = meshSettings(options)
+    const origin = meshOrigin(options)
+    const cached = this.#lastMesh
+    if (
+      cached &&
+      settings.tolerance === cached.settings.tolerance &&
+      settings.angularTolerance === cached.settings.angularTolerance &&
+      origin.every((value, i) => value === cached.origin[i])
+    )
+      return cached.mesh
+    const mesh = this.#local(origin, (shape) => triangulate(shape, settings))
+    this.#lastMesh = { settings, origin, mesh }
+    return mesh
+  }
   mesh(options: Tessellation = {}): Mesh {
-    return triangulate(this.#live, options)
+    const { positions, indices, normals, faces } = this.#tessellate(options)
+    // A viewer can transfer these buffers to a worker and detach them.
+    return {
+      positions: positions.slice(),
+      indices: indices.slice(),
+      normals: normals.slice(),
+      faces: faces.map(({ start, count }) => ({ start, count })),
+    }
+  }
+  /** Share positions across surface patches and retain each surface's index range. */
+  indexedMesh(options: Tessellation & { weldTolerance?: number } = {}): SurfaceMesh {
+    return weldSurface(this.#tessellate(options), options.weldTolerance)
   }
   edgeLines(options: Tessellation = {}): Float32Array {
-    return Float32Array.from(this.#live.meshEdges(meshSettings(options)).lines)
+    return this.#local(meshOrigin(options), (shape) =>
+      Float32Array.from(shape.meshEdges(meshSettings(options)).lines),
+    )
   }
   project(options: ProjectionOptions = {}): Drawing {
     return projectShape(this.#live, options)
@@ -135,10 +196,10 @@ export class Part {
     return drawingDXF(this.project(options))
   }
   toSTL(options: Tessellation = {}): Uint8Array {
-    return meshSTL(this.mesh(options))
+    return meshSTL(this.#tessellate(options))
   }
   toOBJ(options: Tessellation = {}): string {
-    return meshOBJ(this.mesh(options))
+    return meshOBJ(this.#tessellate(options))
   }
   async toSTEP(): Promise<Uint8Array> {
     return new Uint8Array(await this.#live.blobSTEP().arrayBuffer())

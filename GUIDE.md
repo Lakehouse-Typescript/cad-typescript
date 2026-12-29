@@ -58,9 +58,28 @@ A dimension is a number or an arithmetic expression. Formulas can reference para
 
 Inspect and export the same mesh to tessellate the part once. The `tolerance` above controls how closely triangles follow curves, in millimetres. Use `part.measurements.volume` for the solid and `report.volume` for the printable approximation.
 
-For a renderer that shares vertices across faces, `weldMesh(mesh)` returns an `IndexedMesh` with packed XYZ positions in a `Float32Array` and triangle indices in a `Uint32Array`. Pass it directly to `fromIndexedMesh` in `blender-typescript`. Both `inspectMesh` and `meshSTL` also accept these two buffers from other tools.
+## Send a part to Blender
 
-The optional second argument sets the welding grid size in millimetres, with a default of `1e-6`. Vertices in the same cell share the first position encountered. The result preserves triangle winding and keeps triangles with positive area.
+`part.indexedMesh()` shares vertices across adjacent surfaces. Pass its result directly to `fromIndexedMesh` in `blender-typescript`. Each CAD surface becomes a smoothing group with `faceGroups: true`.
+
+```ts
+import { build, box, translate } from "cad-typescript"
+import { fromIndexedMesh, meshStats } from "blender-typescript"
+
+const origin = [100_000_000, 100_000_000, 0] as const // millimetres
+const plate = await build(translate(box(80, 40, 6), [...origin]))
+try {
+  const surface = plate.indexedMesh({ origin })
+  const mesh = fromIndexedMesh(surface, { faceGroups: true })
+  console.log(meshStats(mesh).volume) // 19200 mm³
+} finally {
+  plate.dispose()
+}
+```
+
+For parts far from the world origin, choose a nearby point in millimetres. The kernel subtracts this point before packing coordinates into 32-bit floats, preserving small details. Use the same `origin` for `edgeLines`, `toSTL` and `toOBJ`. Keep the point alongside the mesh and add it once as the object's translation to restore its world placement. Solid measurements and STEP exports stay in world coordinates.
+
+For existing buffers, `weldMesh(mesh)` returns shared XYZ positions in a `Float32Array` and triangle indices in a `Uint32Array`. Both `inspectMesh` and `meshSTL` accept this pair. Set the welding grid in millimetres with `weldMesh(mesh, tolerance)` or `part.indexedMesh({ weldTolerance: tolerance })`. The default is `1e-6`. Vertices in the same cell share the first position encountered. The result preserves triangle winding and keeps triangles with positive area.
 
 ## Use the command line
 

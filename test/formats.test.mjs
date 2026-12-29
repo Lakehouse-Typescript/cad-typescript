@@ -7,6 +7,7 @@ import {
   extrude,
   ellipse,
   rectangle,
+  translate,
   cut,
   add,
   readSTEP,
@@ -15,6 +16,78 @@ import {
   meshSTL,
   weldMesh,
 } from "cad-typescript"
+
+test("a local mesh origin keeps a distant bore precise across indexed buffers, OBJ and STL", async () => {
+  const origin = [1e8, -1e8, 100]
+  const part = await build({
+    name: "Inspection plate",
+    features: [
+      add("Blank", translate(extrude(rectangle(80, 40), 6), origin)),
+      cut("Hole", translate(cylinder(5, 6), origin)),
+    ],
+  })
+  try {
+    const packed = part.indexedMesh({ origin })
+    const raw = part.mesh({ origin })
+    const report = inspectMesh(packed)
+    assert.equal(report.watertight, true)
+    assert.ok(Math.abs(report.volume - (80 * 40 - Math.PI * 25) * 6) < 0.5)
+    assert.ok(Math.abs(report.area - part.measurements.area) < 0.1)
+    assert.deepEqual(packed.faces, raw.faces)
+    assert.equal(packed.faces.length, 7)
+    assert.deepEqual(weldMesh(raw), { positions: packed.positions, indices: packed.indices })
+    assert.equal(meshOBJ(packed), part.toOBJ({ origin }))
+    assert.deepEqual(meshSTL(packed), await part.export("stl", { origin }))
+    const lines = part.edgeLines({ origin })
+    assert.ok(lines.length && lines.every((v) => Math.abs(v) <= 40))
+
+    const coarse = part.indexedMesh({ origin, weldTolerance: 1 })
+    assert.ok(coarse.indices.length < packed.indices.length)
+    assert.equal(coarse.faces.length, packed.faces.length)
+    let offset = 0
+    for (const face of coarse.faces) {
+      assert.equal(face.start, offset)
+      assert.equal(face.count % 3, 0)
+      offset += face.count
+    }
+    assert.equal(offset, coarse.indices.length)
+    const fine = part.indexedMesh({ origin, angularTolerance: 0.03 })
+    assert.ok(fine.indices.length > packed.indices.length)
+    assert.deepEqual(part.measurements.min, [1e8 - 40, -1e8 - 20, 100])
+    assert.ok(part.mesh().positions[0] > 9e7)
+  } finally {
+    part.dispose()
+  }
+})
+
+test("mesh and export reuse survives caller edits, transfers and option changes", async () => {
+  const part = await build(box(4, 5, 6))
+  const origin = [1, 2, 3]
+  try {
+    const raw = part.mesh({ origin })
+    const packed = part.indexedMesh({ origin })
+    const obj = part.toOBJ({ origin })
+    raw.faces[0].count = 0
+    structuredClone(raw, { transfer: [raw.positions.buffer, raw.indices.buffer, raw.normals.buffer] })
+    packed.positions.fill(0)
+    packed.indices.fill(0)
+    packed.faces[0].count = 0
+    const next = part.mesh({ origin })
+    assert.ok(next.normals.length && next.faces[0].count)
+    assert.equal(meshOBJ(next), obj)
+    assert.equal(meshOBJ(part.indexedMesh({ origin })), obj)
+    origin[0] += 10
+    assert.equal(part.mesh({ origin }).positions[0], next.positions[0] - 10)
+    for (const invalid of [[1, 2], [1, Infinity, 3], Array(3)]) {
+      assert.throws(() => part.indexedMesh({ origin: invalid }), /origin/)
+    }
+    assert.throws(() => part.indexedMesh({ weldTolerance: 0 }), /positive/)
+    part.mesh()
+  } finally {
+    part.dispose()
+  }
+  assert.throws(() => part.indexedMesh(), /disposed/)
+})
 
 test("welded triangle buffers preserve topology independently of surface normals", async () => {
   const part = await build(box(4, 5, 6))

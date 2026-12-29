@@ -1,6 +1,6 @@
-# CAD TypeScript — Parametric 3D modeling and STEP export
+# CAD TypeScript
 
-Design mechanical parts in TypeScript, edit dimensions in an offline viewer and export STEP solids, STL meshes or 2D drawings. The Node.js API, browser workbench and `cad-ts` CLI use the same feature list.
+Design a mechanical part in TypeScript and fine-tune its dimensions in an offline browser workbench. The workbench, Node.js API and `cad-ts` CLI all read the same feature list. Export the part as a STEP solid, an STL mesh or a 2D drawing.
 
 Node.js 22+ · [Quick start](#quick-start) · [Features](https://github.com/Lakehouse-Typescript/cad-typescript/blob/main/FEATURES.md) · [Guide](https://github.com/Lakehouse-Typescript/cad-typescript/blob/main/GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
 
@@ -10,21 +10,21 @@ Node.js 22+ · [Quick start](#quick-start) · [Features](https://github.com/Lake
 
 ## Quick start
 
-Open the workbench from this checkout.
+Build the workbench from the repository root to try editing a bearing mount.
 
 ```sh
 npm ci
 npm run viewer
 ```
 
-Open `build/viewer.html` directly in a WebGL 2 browser. The file includes its fonts, geometry kernel and four examples. Edits run locally in a worker.
+Open `build/viewer.html` in a WebGL 2 browser. The file bundles the geometry kernel, fonts and four examples. A worker in your browser handles each edit.
 
 1. Choose **Bearing mount** and set **Plate width** to 128 mm. The mounting holes follow the plate edges.
 2. Open **Features** and toggle **Bolt circle**. Use **Undo** to bring the holes back.
 3. Press **S** to section the solid. Choose the plane and slide the cut to inspect the bearing seat. Press **S** again to return to the full part.
 4. Choose **Export**. Save JSON to resume editing, STEP to exchange solid geometry, or STL for a slicer.
 
-Run `npm run demo` to write six bearing mount files to `build/demo`. The [export example](examples/demo.mjs) reads the STEP file back and checks its volume against the original part.
+Run `npm run demo` to check that the bearing mount keeps its volume through a STEP round trip. The [export example](examples/demo.mjs) writes six files to `build/demo`, reads `mount.step` back and compares the two volumes.
 
 [Build a part](GUIDE.md#make-a-part) · [Two-hole plate](examples/plate.ts) · [Modeling features](FEATURES.md) · [Development](GUIDE.md#development)
 

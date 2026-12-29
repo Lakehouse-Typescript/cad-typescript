@@ -100,6 +100,10 @@ Each active feature passes a solid topology check. Errors include the operation 
 
 The mesh settings default to 0.03 mm linear deflection and 0.12 radians angular deflection. `mesh()` returns indexed triangle buffers with normals and face ranges. `edgeLines()` returns pairs of 3D endpoints. `inspectMesh` welds coordinates on a 0.000001 mm grid and reports signed volume, area, open edges, non-manifold edges, and inconsistent orientation. Watertightness here means each undirected edge has exactly two opposing uses. Use solid measurements for design dimensions and mesh measurements to assess tessellation.
 
+`indexedMesh()` returns a `SurfaceMesh` with shared positions, triangle indices and one range per original surface. Each range counts index entries from its zero-based `start`. The ranges follow the retained triangles when welding removes a collapsed facet. Use `weldTolerance` to set the grid in millimetres.
+
+`mesh()`, `indexedMesh()`, `edgeLines()`, `toSTL()` and `toOBJ()` accept a local XYZ `origin` in millimetres. The default is `[0, 0, 0]`. Each part reuses its latest triangle tessellation for matching origin and deflection settings until disposal. Callers own their returned buffers and can transfer them to a worker.
+
 `weldMesh` and `inspectMesh` count vertices used by triangles with positive area after welding. When every triangle collapses, `inspectMesh` returns zero triangles and `watertight: false`. `weldMesh`, `meshSTL` and `meshOBJ` report the collapse as an error.
 
 `project({ plane: "XY", hidden: true })` returns orthographic drawing entities including hidden lines. Visible lines are the default. Circular profiles stay analytic where the projector returns circles or arcs. Ellipses and splines use adaptive line segments with a default sampled chord deviation of 0.02 mm. A projection includes visible steps, recesses and outlines. Select the intended contours when preparing toolpaths.

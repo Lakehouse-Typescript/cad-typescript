@@ -1,6 +1,8 @@
 import type { Shape3D } from "replicad"
 
 export interface Tessellation {
+  /** Position in millimetres to subtract before converting vertices to Float32. */
+  origin?: readonly [number, number, number]
   /** Linear deflection in millimetres. */
   tolerance?: number
   /** Angular deflection in radians. */
@@ -10,10 +12,12 @@ export interface IndexedMesh {
   positions: Float32Array
   indices: Uint32Array
 }
-export interface Mesh extends IndexedMesh {
-  normals: Float32Array
+export interface SurfaceMesh extends IndexedMesh {
   /** Face ranges in the index buffer, useful for selecting surfaces. */
   faces: { start: number; count: number }[]
+}
+export interface Mesh extends SurfaceMesh {
+  normals: Float32Array
 }
 
 export function meshSettings({ tolerance = 0.03, angularTolerance = 0.12 }: Tessellation = {}) {
@@ -25,8 +29,8 @@ export function meshSettings({ tolerance = 0.03, angularTolerance = 0.12 }: Tess
 }
 
 /** @internal */
-export function triangulate(shape: Shape3D, options: Tessellation): Mesh {
-  const raw = shape.mesh(meshSettings(options))
+export function triangulate(shape: Shape3D, settings: ReturnType<typeof meshSettings>): Mesh {
+  const raw = shape.mesh(settings)
   if (
     !raw.triangles.length ||
     !raw.vertices.every(Number.isFinite) ||
@@ -129,15 +133,37 @@ function facets(
 
 /** Share positions across surface patches and keep the winding of each printable triangle. */
 export function weldMesh(mesh: IndexedMesh, tolerance = 1e-6): IndexedMesh {
+  return packMesh(mesh, tolerance)
+}
+
+function packMesh(mesh: IndexedMesh, tolerance: number, faces?: SurfaceMesh["faces"]) {
   const indices = new Uint32Array(mesh.indices.length)
   let offset = 0
-  const { vertices } = facets(mesh, tolerance, (a, b, c) => {
+  let group = 0
+  const { vertices } = facets(mesh, tolerance, (a, b, c, _nx, _ny, _nz, _area2, i) => {
+    if (faces?.length) {
+      while (group + 1 < faces.length && faces[group + 1].start <= i) group++
+      faces[group].count += 3
+    }
     indices[offset++] = a / 3
     indices[offset++] = b / 3
     indices[offset++] = c / 3
   })
   if (!offset) throw new Error("Welding collapsed every triangle")
+  if (faces) {
+    let start = 0
+    for (const face of faces) {
+      face.start = start
+      start += face.count
+    }
+  }
   return { positions: Float32Array.from(vertices), indices: indices.subarray(0, offset) }
+}
+
+/** @internal */
+export function weldSurface(mesh: SurfaceMesh, tolerance = 1e-6): SurfaceMesh {
+  const faces = mesh.faces.map(({ start }) => ({ start, count: 0 }))
+  return { ...packMesh(mesh, tolerance, faces), faces }
 }
 
 export function inspectMesh(mesh: IndexedMesh, tolerance = 1e-6) {
@@ -209,7 +235,7 @@ export function meshSTL(mesh: IndexedMesh): Uint8Array {
   return bytes.subarray(0, offset)
 }
 
-export function meshOBJ(mesh: Mesh): string {
+export function meshOBJ(mesh: SurfaceMesh): string {
   const faces: string[] = []
   // Smoothing groups preserve hard edges while keeping a single position index
   // at each shared vertex, including in readers that split on normal indices.

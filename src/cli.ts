@@ -15,6 +15,7 @@ import { examples } from "./examples.js"
 
 const help = `cad-ts  •  Parametric CAD in millimetres
 
+Usage:
   cad-ts examples
   cad-ts inspect <example | design.json | solid.step> [--mesh]
   cad-ts export <example | design.json | solid.step> -o <file> [-o <file> ...]
@@ -30,6 +31,7 @@ Options
   -h, --help             Show usage
   -v, --version          Show package version
 
+Examples:
   cad-ts export mount -s width=120 -o mount.step -o mount.stl
   cad-ts inspect mount.step --mesh
   cad-ts export bracket --plane YZ --hidden -o side.svg
@@ -162,6 +164,9 @@ async function stdin() {
 }
 
 main().catch((error) => {
+  if (error?.code === "ERR_PARSE_ARGS_UNKNOWN_OPTION") {
+    error.message = error.message.split(". To specify a positional argument")[0] + "\nRun cad-ts --help for usage."
+  }
   console.error("cad-ts: " + (error instanceof Error ? error.message : String(error)))
   process.exitCode = 1
 })
