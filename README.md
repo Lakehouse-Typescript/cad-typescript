@@ -2,7 +2,7 @@
 
 Design a mechanical part in TypeScript and fine-tune its dimensions in an offline browser workbench. The workbench, Node.js API and `cad-ts` CLI all read the same feature list. Export the part as a STEP solid, an STL mesh or a 2D drawing.
 
-Node.js 22+ · [Quick start](#quick-start) · [Features](https://github.com/Lakehouse-Typescript/cad-typescript/blob/main/FEATURES.md) · [Guide](https://github.com/Lakehouse-Typescript/cad-typescript/blob/main/GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
+Node.js 22+ · [Quick start](#quick-start) · [CLI](#command-line) · [Features](https://github.com/Lakehouse-Typescript/cad-typescript/blob/main/FEATURES.md) · [Guide](https://github.com/Lakehouse-Typescript/cad-typescript/blob/main/GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
 
 ![Bearing mount in the offline viewer with editable dimensions and solid measurements](examples/workbench.png)
 
@@ -29,3 +29,9 @@ Run `npm run demo` to check that the bearing mount keeps its volume through a ST
 [Build a part](GUIDE.md#make-a-part) · [Two-hole plate](examples/plate.ts) · [Modeling features](FEATURES.md) · [Development](GUIDE.md#development)
 
 The project is licensed under [Apache 2.0](LICENSE). Dependencies carry their respective licenses. The standalone viewer embeds third-party notices, including the OpenCascade WebAssembly distribution's LGPL 2.1 license.
+
+## Command line
+
+After `npm run build`, use `node dist/cli.js --help` for options or `node dist/cli.js --version` to check the version. The installed command is `cad-ts`.
+
+Run `node dist/cli.js inspect mount --mesh` to compare the bearing mount’s solid measurements with its triangle mesh. The [rendering example](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs/blob/main/docs/guides/independent-packages.md#exchange-rgba-frames) checks that a solid stays closed when it moves into a scene.
