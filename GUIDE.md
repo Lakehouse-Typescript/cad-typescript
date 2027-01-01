@@ -1,6 +1,8 @@
 # CAD modeling and file exchange
 
-[Quick start](README.md) · [Parts](#make-a-part) · [CLI](#use-the-command-line) · [Architecture](#architecture) · [Development](#development)
+[Project overview](README.md) · [Quick start](README.md#quick-start) · [CLI quick reference](README.md#command-line) · [Features](FEATURES.md)
+
+[Parts](#make-a-part) · [CLI](#use-the-command-line) · [Architecture](#architecture) · [Development](#development)
 
 ## Workbench controls
 

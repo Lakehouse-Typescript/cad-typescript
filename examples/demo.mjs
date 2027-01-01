@@ -1,3 +1,5 @@
+// Run `npm run demo` from the repository root.
+
 import { mkdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { build, inspectMesh, readSTEP } from "cad-typescript"

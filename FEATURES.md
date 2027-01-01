@@ -1,5 +1,9 @@
 # Modeling guide
 
+[Project overview](README.md) · [Quick start](README.md#quick-start) · [CLI](README.md#command-line) · [Guide](GUIDE.md)
+
+[Build and inspect a solid](#build-and-inspect-a-solid) · [Dimensions and design history](#dimensions-and-design-history) · [Draw a flat pattern](#draw-a-flat-pattern) · [Profiles and solids](#profiles-and-solids) · [Features](#features) · [File exchange](#file-exchange)
+
 ## Build and inspect a solid
 
 ```ts

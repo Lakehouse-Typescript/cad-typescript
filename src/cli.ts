@@ -29,7 +29,7 @@ Options
       --mesh             Inspect triangulation, volume and edge incidence
   -f, --force            Replace existing output files
   -h, --help             Show usage
-  -v, --version          Show package version
+  -v, --version          Print the installed version
 
 Examples:
   cad-ts export mount -s width=120 -o mount.step -o mount.stl
