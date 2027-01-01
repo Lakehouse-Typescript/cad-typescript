@@ -21,4 +21,5 @@ export {
   type Drawing,
   type DrawingEntity,
   type ProjectionOptions,
+  type XY,
 } from "./drawing.js"

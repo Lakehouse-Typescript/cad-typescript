@@ -2,7 +2,7 @@
 
 Design a mechanical part in TypeScript and fine-tune its dimensions in an offline browser workbench. The workbench, Node.js API and `cad-ts` CLI all read the same feature list. Export the part as a STEP solid, an STL mesh or a 2D drawing.
 
-Node.js 22+ · [Quick start](#quick-start) · [CLI](#command-line) · [Features](https://github.com/Lakehouse-Typescript/cad-typescript/blob/main/FEATURES.md) · [Guide](https://github.com/Lakehouse-Typescript/cad-typescript/blob/main/GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
+Node.js 22+ · [Quick start](#quick-start) · [Install from source](#install-from-source) · [CLI](#command-line) · [Features](https://github.com/Lakehouse-Typescript/cad-typescript/blob/main/FEATURES.md) · [Guide](https://github.com/Lakehouse-Typescript/cad-typescript/blob/main/GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
 
 ![Bearing mount in the offline viewer with editable dimensions and solid measurements](examples/workbench.png)
 
@@ -35,3 +35,15 @@ The project is licensed under [Apache 2.0](LICENSE). Dependencies carry their re
 After `npm run build`, use `node dist/cli.js --help` for options or `node dist/cli.js --version` to check the version. The installed command is `cad-ts`.
 
 Run `node dist/cli.js inspect mount --mesh` to compare the bearing mount’s solid measurements with its triangle mesh. The [rendering example](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs/blob/main/docs/guides/independent-packages.md#exchange-rgba-frames) checks that a solid stays closed when it moves into a scene.
+
+## Install from source
+
+From the repository root, install this checkout in a temporary project. The last command prints the version of the installed `cad-ts` CLI.
+
+```sh
+npm install
+app=$(mktemp -d)
+npm pack --silent --pack-destination "$app"
+npm --prefix "$app" install "$app"/*.tgz
+"$app/node_modules/.bin/cad-ts" --version
+```

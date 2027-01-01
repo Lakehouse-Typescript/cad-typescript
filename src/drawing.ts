@@ -4,7 +4,7 @@ import { parseProfile } from "./design.js"
 import type { Values } from "./dimensions.js"
 import type { Plane, Profile } from "./model.js"
 
-type XY = [number, number]
+export type XY = [number, number]
 export type DrawingEntity = { hidden: boolean } & (
   | { kind: "line"; from: XY; to: XY }
   | { kind: "circle"; center: XY; radius: number }
